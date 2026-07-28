@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>학급 자리배치 프로그램 (양방향 시점 지원)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      background-color: #f4f6f8;
+      color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    h1 {
+      margin-bottom: 20px;
+      color: #1e293b;
+    }
+
+    /* 설정 영역 */
+    .controls {
+      background: white;
+      padding: 16px 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .controls label {
+      font-weight: bold;
+      font-size: 15px;
+    }
+
+    .controls input[type="number"] {
+      width: 60px;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    .btn {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background-color: #1d4ed8;
+    }
+
+    .btn-toggle {
+      background-color: #059669;
+    }
+
+    .btn-toggle:hover {
+      background-color: #047857;
+    }
+
+    .btn-secondary {
+      background-color: #64748b;
+    }
+
+    .btn-secondary:hover {
+      background-color: #475569;
+    }
+
+    /* 시점 안내 배너 */
+    .view-indicator {
+      background-color: #e2e8f0;
+      color: #334155;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 14px;
+      margin-bottom: 15px;
+      border: 1px solid #cbd5e1;
+    }
+
+    /* 칠판 */
+    .board {
+      width: 100%;
+      max-width: 900px;
+      background-color: #1e3a8a;
+      color: white;
+      text-align: center;
+      padding: 12px;
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 4px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      transition: all 0.3s;
+    }
+
+    /* 교실 전체 레이아웃 */
+    .classroom-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 900px;
+    }
+
+    /* 4분단 그리드 */
+    .classroom {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      width: 100%;
+    }
+
+    /* 각 분단 */
+    .group {
+      background-color: #ffffff;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .group-title {
+      text-align: center;
+      font-size: 14px;
+      font-weight: bold;
+      color: #475569;
+      margin-bottom: 4px;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 4px;
+    }
+
+    /* 짝꿍 한 줄 (2개 책상) */
+    .pair-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* 책상 카드 */
+    .seat {
+      background-color: #f8fafc;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      height: 48px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      font-size: 15px;
+      color: #0f172a;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+    }
+
+    .seat.empty {
+      background-color: #f1f5f9;
+      border: 1px dashed #cbd5e1;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+
+    @media print {
+      .controls { display: none; }
+      body { background: white; padding: 0; }
+      .board { box-shadow: none; }
+      .group { border-style: solid; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>자리배치 프로그램</h1>
+
+  <div class="controls">
+    <label for="student-count">인원수:</label>
+    <input type="number" id="student-count" value="28" min="1" max="30">
+    
+    <button class="btn" onclick="generateSeats()">새로 배치 🎲</button>
+    <button class="btn btn-toggle" onclick="toggleView()">시점 전환 🔄</button>
+    <button class="btn btn-secondary" onclick="window.print()">인쇄 🖨️</button>
+  </div>
+
+  <div class="view-indicator" id="view-indicator">
+    현재 시점: 학생 시선 (칠판이 위쪽)
+  </div>
+
+  <div class="classroom-container" id="classroom-container">
+    <!-- 칠판 -->
+    <div class="board" id="board">칠 판 (앞)</div>
+
+    <!-- 4분단 배치 영역 -->
+    <div class="classroom" id="classroom"></div>
+  </div>
+
+  <script>
+    // 상태 변수
+    let currentView = 'student'; // 'student': 책상->교탁, 'teacher': 교탁->책상
+    let currentGrid = []; // [줄][분단][짝꿍위치(0:좌, 1:우)]
+
+    function generateSeats() {
+      const countInput = document.getElementById('student-count');
+      let count = parseInt(countInput.value);
+
+      if (isNaN(count) || count < 1) count = 1;
+      if (count > 30) {
+        alert('최대 인원은 30명입니다.');
+        count = 30;
+        countInput.value = 30;
+      }
+
+      // 학생 번호 생성 및 셔플
+      const students = Array.from({ length: count }, (_, i) => `${i + 1}번`);
+      shuffle(students);
+
+      // 4행 x 4분단 x 2열(짝) 구조의 3차원 데이터 배열 구성
+      // 교탁 기준 맨 앞줄(0행)부터 채워나감
+      currentGrid = Array.from({ length: 4 }, () => 
+        Array.from({ length: 4 }, () => [null, null])
+      );
+
+      let studentIdx = 0;
+      for (let r = 0; r < 4; r++) { // 1줄~4줄
+        for (let g = 0; g < 4; g++) { // 1분단~4분단
+          for (let p = 0; p < 2; p++) { // 좌/우 짝꿍
+            if (studentIdx < students.length) {
+              currentGrid[r][g][p] = students[studentIdx++];
+            }
+          }
+        }
+      }
+
+      render();
+    }
+
+    function toggleView() {
+      currentView = (currentView === 'student') ? 'teacher' : 'student';
+      render();
+    }
+
+    function render() {
+      const classroomContainer = document.getElementById('classroom-container');
+      const classroom = document.getElementById('classroom');
+      const board = document.getElementById('board');
+      const indicator = document.getElementById('view-indicator');
+
+      classroom.innerHTML = '';
+
+      if (currentView === 'student') {
+        // [학생 시선] 칠판이 위쪽, 1분단이 왼쪽, 앞줄이 위쪽
+        indicator.innerText = "현재 시점: 책상에서 교탁을 바라본 시선 (학생 시점)";
+        board.innerText = "칠 판 (앞)";
+        classroomContainer.insertBefore(board, classroom); // 칠판을 상단으로
+
+        for (let g = 0; g < 4; g++) { // 1분단 -> 4분단
+          const groupEl = createGroupElement(`제 ${g + 1} 분단`);
+          
+          for (let r = 0; r < 4; r++) { // 앞줄(0) -> 뒷줄(3)
+            const rowEl = document.createElement('div');
+            rowEl.className = 'pair-row';
+            
+            // 왼쪽 짝, 오른쪽 짝 그대로 배치
+            rowEl.appendChild(createSeatElement(currentGrid[r][g][0]));
+            rowEl.appendChild(createSeatElement(currentGrid[r][g][1]));
+            
+            groupEl.appendChild(rowEl);
+          }
+          classroom.appendChild(groupEl);
+        }
+      } else {
+        // [선생님/교탁 시선] 칠판이 아래쪽, 1분단이 오른쪽, 앞줄이 아래쪽 (180도 반전)
+        indicator.innerText = "현재 시점: 교탁에서 책상을 바라본 시선 (선생님 시점)";
+        board.innerText = "교 탁 / 칠 판 (선생님 위치)";
+        classroomContainer.appendChild(board); // 칠판을 하단으로 이동
+
+        for (let g = 3; g >= 0; g--) { // 4분단 -> 1분단 (좌우 반전)
+          const groupEl = createGroupElement(`제 ${g + 1} 분단`);
+          
+          for (let r = 3; r >= 0; r--) { // 뒷줄(3) -> 앞줄(0) (상하 반전)
+            const rowEl = document.createElement('div');
+            rowEl.className = 'pair-row';
+            
+            // 교탁에서 바라보면 학생의 좌/우가 반대로 보임 (좌우 반전)
+            rowEl.appendChild(createSeatElement(currentGrid[r][g][1]));
+            rowEl.appendChild(createSeatElement(currentGrid[r][g][0]));
+            
+            groupEl.appendChild(rowEl);
+          }
+          classroom.appendChild(groupEl);
+        }
+      }
+    }
+
+    function createGroupElement(title) {
+      const groupEl = document.createElement('div');
+      groupEl.className = 'group';
+      
+      const titleEl = document.createElement('div');
+      titleEl.className = 'group-title';
+      titleEl.innerText = title;
+      groupEl.appendChild(titleEl);
+
+      return groupEl;
+    }
+
+    function createSeatElement(studentName) {
+      const seat = document.createElement('div');
+      if (studentName) {
+        seat.className = 'seat';
+        seat.innerText = studentName;
+      } else {
+        seat.className = 'seat empty';
+        seat.innerText = '빈자리';
+      }
+      return seat;
+    }
+
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+    }
+
+    // 초기 실행
+    window.onload = generateSeats;
+  </script>
+</body>
+</html>
